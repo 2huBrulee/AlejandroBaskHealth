@@ -1,0 +1,51 @@
+services:
+  db:
+    image: mysql:latest
+    environment:
+      MYSQL_ROOT_PASSWORD: local
+      MYSQL_DATABASE: bask
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+    healthcheck:
+      test: [ "CMD", "mysqladmin", "ping", "-h", "localhost" ]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  app:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    develop:
+      watch:
+        - path: ./src
+          action: sync
+          target: /app/src
+        - path: ./package.json
+          action: rebuild
+        - path: ./.env
+          action: rebuild
+        - path: ./tsconfig*.json
+          action: rebuild
+    command: npm run start:dev
+
+  test:
+    build: .
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: test
+    command: npm run test
+    volumes:
+      - .:/app
+      - /app/node_modules
+
+volumes:
+  mysql_data:
